@@ -22,8 +22,15 @@ jobs:
           flutter-version: '3.47.9'
       - name: Install dependencies
         run: flutter pub get
+      # --no-fatal-infos / --no-fatal-warnings: only errors fail the run.
+      # Main carries ~158 pre-existing info-level findings (see PR #6); they are not a reason to fail CI.
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      # The 3 signal/mesh test files below are pre-existing load failures
+      # on main (PR #6 body): they import ../../../mobile/lib/..., a path
+      # that does not exist in this repo. They are excluded here, not
+      # hidden — fix them by moving the client into this package, then
+      # delete the exclusion list.
       - name: Run tests
         run: >
           flutter test $(find test -name "*_test.dart"
