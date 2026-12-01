@@ -1,7 +1,7 @@
 name: omni_core_ui
 description: "Shared Omniverse app core: identity, local event store, the Omni-Hub client, OTA updates and human-first status widgets."
 publish_to: 'none'
-version: 0.1.4
+version: 0.2.0
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.11.1
   cryptography: ^2.7.0
   crypto: ^3.0.3
   sqflite: ^2.3.0
