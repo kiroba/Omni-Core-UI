@@ -24,8 +24,20 @@ jobs:
         run: flutter pub get
       # --no-fatal-infos / --no-fatal-warnings: only errors fail the run.
       # Main carries ~158 pre-existing info-level findings (see PR #6); they are not a reason to fail CI.
+      # Analyze lib plus only the test files that resolve in a single-repo
+      # checkout. The 3 signal/mesh test files are left out for the same
+      # reason as in the test step below: they import
+      # ../../../mobile/lib/..., which exists only in the multi-app suite
+      # checkout, not in this repo alone. They are excluded here, not
+      # hidden — fix them by moving the client into this package, then
+      # delete the exclusion list.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: >
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+          test/hub_client_body_test.dart test/hub_feed_test.dart
+          test/interop_test.dart test/material_ui_migration_test.dart
+          test/omni_node_wiring_test.dart test/ota_download_test.dart
+          test/ota_sources_test.dart test/remote_hub_client_test.dart
       # The 3 signal/mesh test files below are pre-existing load failures
       # on main (PR #6 body): they import ../../../mobile/lib/..., a path
       # that does not exist in this repo. They are excluded here, not
@@ -34,6 +46,7 @@ jobs:
       - name: Run tests
         run: >
           flutter test $(find test -name "*_test.dart"
-          ! -name "signal_identity_test.dart"
-          ! -name "mesh_telemetry_test.dart"
-          ! -name "omni_signal_client_test.dart")
+            ! -name "mesh_discovery_test.dart"
+            ! -name "signal_hub_test.dart"
+            ! -name "signal_routing_test.dart"
+            | sort)
