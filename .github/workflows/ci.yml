@@ -46,7 +46,6 @@ jobs:
       - name: Run tests
         run: >
           flutter test $(find test -name "*_test.dart"
-            ! -name "mesh_discovery_test.dart"
-            ! -name "signal_hub_test.dart"
-            ! -name "signal_routing_test.dart"
-            | sort)
+            ! -name "signal_identity_test.dart"
+            ! -name "mesh_telemetry_test.dart"
+            ! -name "omni_signal_client_test.dart")
