@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../mobile/lib/omni_mesh_telemetry.dart';
+import 'package:omni_core_ui/omni_mesh_telemetry.dart';
 
 // Real output of daemon v8.12.0 GET :5000/api/telemetry/summary after one local post, one peer event,
 // one forged peer event, a bug report, a welcome credit grant and one OmniCast signal (temp ports).
