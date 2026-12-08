@@ -4,8 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:ota_update/ota_update.dart';
 
-import 'ota_download.dart';
-import 'ota_sources.dart';
+import 'package:omni_core/omni_core.dart';
 
 /// ============================================================================
 /// OMNI OTA ENGINE (omni_core_ui)

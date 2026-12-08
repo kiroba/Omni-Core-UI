@@ -1,7 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:test/test.dart';
+import 'package:omni_core/omni_core.dart';
 
-import 'package:omni_core_ui/omni_signal_client.dart';
+import 'package:omni_core/omni_signal_client.dart';
 
 // The app's one identity (StargateIdentity) signs OmniCast signaling bytes via
 // signBytes, and the result equals the Python daemon's vector (seed 0..31).

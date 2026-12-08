@@ -1,6 +1,23 @@
-# omni_core_ui
+# Omni-Core-UI
 
-Shared core for every Omniverse app. Built from the Gemini "Omni-Hub bundling" blueprint (NotebookLM, Oct 27 2026), with the parts made real.
+Shared core for every Omniverse app, in two packages (since 0.3.0, issue #12):
+
+| Package | Path | What it is |
+|---|---|---|
+| `omni_core` | `packages/omni_core` | Pure Dart, no Flutter: identity, signed local event log, Omni-Hub client, hub feed, credits, OTA sources/download, signaling and mesh telemetry clients. Storage is an interface (`IdentitySeedStore`, `EventLogStorage`). |
+| `omni_core_flutter` | `packages/omni_core_flutter` | Thin Flutter layer that re-exports `omni_core`: SQLite storage (`useSqliteCoreStorage()`, `SqliteSeedStore`, `SqliteEventLogStorage`), the OTA installer (`OmniOta`), `OmniNodeWiring`, status badges. |
+| `omni_core_ui` | repo root | Compatibility shim: re-exports `omni_core_flutter`, so `import 'package:omni_core_ui/omni_core_ui.dart'` keeps compiling. Removed once no app pins it. |
+
+### Moving an app to 0.3.0
+Keep the same git dependency (`url: https://github.com/kiroba/Omni-Core-UI.git`) and bump `ref`. Then add one line at the top of `main()`:
+
+```dart
+useSqliteCoreStorage(); // same omni_core.db file and schema as before
+```
+
+Without it, the first `StargateIdentity.load()` (when the app set no seed store) or `LocalEventStore` call throws a `StateError` that says this. Apps that set `StargateIdentity.seedStore` keep their store; the call order doesn't matter.
+
+Built from the Gemini "Omni-Hub bundling" blueprint (NotebookLM, Oct 27 2026), with the parts made real.
 
 | Module | What it really does |
 |---|---|
@@ -21,9 +38,12 @@ Shared core for every Omniverse app. Built from the Gemini "Omni-Hub bundling" b
 Two finalized tracks start here, in this order: (1) the **split-package migration** — Omni-Core-UI migrates first, then the apps, one CI-verified PR each (shelved until Nov 30 by design; Flutter 3.50 formalised the deprecations); (2) **envelope encryption S1**, which builds on the migrated package.
 
 ## Tests
-`test/ota_download_test.dart` and `test/ota_sources_test.dart` are pure Dart (fake Omni Node + fake GitHub on loopback); they also run outside Flutter with `package:test`.
+CI (`tests.yml`, one job "analyze + test (Flutter 3.47.9)") covers all three packages:
+- `packages/omni_core`: `dart analyze` + `dart test` (package:test, no Flutter), plus a guard that fails on any Flutter or plugin import. The interop vectors come from the daemon's Python signer, so passing proves byte-for-byte interop (canonical JSON, event ids, signatures).
+- `packages/omni_core_flutter`: `flutter analyze` + `flutter test` (widgets, OTA prompt, node wiring, storage wiring).
+- repo root (`omni_core_ui` shim): `flutter analyze lib test` + `flutter test` (old names still resolve).
 
-`flutter test`: the vectors come from the daemon's Python signer, so passing proves byte-for-byte interop (canonical JSON, event ids, signatures).
+Run the pure-Dart tests locally with `cd packages/omni_core && dart pub get && dart test` (loopback tests need `NO_PROXY=127.0.0.1,localhost` behind a proxy).
 
 ---
 Split out of kiroba/The-Omniverse (packages/omni_core_ui) with history, Oct 30 2026. Apps depend on it by git tag.

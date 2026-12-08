@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:test/test.dart';
+import 'package:omni_core/omni_core.dart';
 
 // Real output of daemon v8.6.0 GET :5000/api/events/feed?limit=1: a post that
 // phone B signed with its app key, relayed by B's daemon and received by this

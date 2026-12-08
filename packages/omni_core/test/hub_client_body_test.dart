@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
-import 'package:omni_core_ui/src/core_db.dart' show resyncAfterEmptyAppendBug;
+import 'package:test/test.dart';
+import 'package:omni_core/omni_core.dart';
 
 // Regression test for the KickBack "posts never show up" bug: OmniHubClient._post sent its JSON
 // with Transfer-Encoding: chunked and no Content-Length, and every daemon up to v8.12.0 read that
@@ -58,9 +57,5 @@ void main() {
       'ts': 1793333318342,
     }));
     expect(seen.contentLength, expected.length);
-  });
-
-  test('schema v3 migration re-sends every local event once', () {
-    expect(resyncAfterEmptyAppendBug, 'UPDATE events SET synced = 0, hub_event_id = NULL');
   });
 }

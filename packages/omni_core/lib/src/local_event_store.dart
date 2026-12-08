@@ -1,7 +1,5 @@
-import 'dart:convert';
-
 import 'canonical_json.dart';
-import 'core_db.dart';
+import 'event_log_storage.dart';
 import 'omni_hub_client.dart';
 import 'stargate_identity.dart';
 
@@ -71,23 +69,39 @@ class HubSyncResult {
   const HubSyncResult({required this.sent, required this.pending, required this.hubReachable, this.error});
 }
 
-/// Offline-first local log. Writes land on the device instantly (one SQLite
+/// Offline-first local log. Writes land on the device instantly (one storage
 /// insert), are signed by this app's [StargateIdentity] and hash-chained, then
 /// [syncToHub] hands them to the Omni-Hub when it is reachable.
+///
+/// Where rows live is pluggable ([EventLogStorage]). Pass one to the
+/// constructor, or leave it out to use [defaultStorage] (read on every call,
+/// so it may be set after the store is built). In a Flutter app,
+/// `useSqliteCoreStorage()` from omni_core_flutter sets it to the SQLite log
+/// the package always used (same file, same schema).
 ///
 /// Honest scope: this is a linear hash chain per device, not a Merkle DAG.
 /// Merging chains from many devices is the daemon's job.
 class LocalEventStore {
   static const String genesisHash = '0x0000000000000000000000000000000000000000000000000000000000000000';
 
+  /// Storage used by every store built without its own. Throws on use until
+  /// an app sets it (see [UnconfiguredEventLogStorage]).
+  static EventLogStorage defaultStorage = const UnconfiguredEventLogStorage();
+
+  LocalEventStore({EventLogStorage? storage}) : _storage = storage;
+
+  final EventLogStorage? _storage;
+
+  /// The storage this store reads and writes right now.
+  EventLogStorage get storage => _storage ?? defaultStorage;
+
   /// Signs and stores a new event. New events use integer-ms "ts" (daemon
   /// 8.5.1+ canonical form); pass `intMs: false` only to produce a legacy
   /// float-"timestamp" event for an old daemon.
   Future<OmniEvent> append(String action, Map<String, dynamic> payload, {bool intMs = true}) async {
     final id = await StargateIdentity.load();
-    final db = await OmniCoreDb.open();
-    final last = await db.query('events', columns: ['event_id'], orderBy: 'id DESC', limit: 1);
-    final prev = last.isEmpty ? genesisHash : last.first['event_id'] as String;
+    final store = storage;
+    final prev = await store.lastEventId() ?? genesisHash;
     final now = DateTime.now();
     final int? tsMs = intMs ? now.millisecondsSinceEpoch : null;
     final double ts = intMs ? tsMs! / 1000.0 : now.microsecondsSinceEpoch / 1e6;
@@ -110,17 +124,7 @@ class LocalEventStore {
     );
     final sig = await id.sign(unsigned);
 
-    await db.insert('events', {
-      'event_id': eventId,
-      'action': action,
-      'author_pubkey': id.pubkeyHex,
-      'previous_hash': prev,
-      'timestamp': ts,
-      'ts_ms': tsMs,
-      'payload_json': jsonEncode(payload),
-      'signature': sig,
-    });
-    return OmniEvent(
+    final event = OmniEvent(
       eventId: eventId,
       action: action,
       authorPubkey: id.pubkeyHex,
@@ -131,24 +135,15 @@ class LocalEventStore {
       signature: sig,
       synced: false,
     );
+    await store.insert(event);
+    return event;
   }
 
   /// Newest first. Pass [action] to only return one kind of event.
-  Future<List<OmniEvent>> recent({int limit = 50, String? action}) async {
-    final db = await OmniCoreDb.open();
-    final rows = await db.query('events',
-        where: action == null ? null : 'action = ?',
-        whereArgs: action == null ? null : [action],
-        orderBy: 'id DESC',
-        limit: limit);
-    return rows.map(_fromRow).toList();
-  }
+  Future<List<OmniEvent>> recent({int limit = 50, String? action}) =>
+      storage.recent(limit: limit, action: action);
 
-  Future<int> pendingCount() async {
-    final db = await OmniCoreDb.open();
-    final r = await db.rawQuery('SELECT COUNT(*) AS n FROM events WHERE synced = 0');
-    return (r.first['n'] as int?) ?? 0;
-  }
+  Future<int> pendingCount() => storage.pendingCount();
 
   /// Pushes unsynced events to the Omni-Hub, oldest first. Returns how many
   /// went through. Stops at the first failure so order is kept.
@@ -164,13 +159,12 @@ class LocalEventStore {
   /// app_timestamp), where anyone can re-verify it against the app key. The
   /// daemon's own time field is the event's int-ms "ts".
   Future<HubSyncResult> syncToHubDetailed(OmniHubClient hub) async {
-    final db = await OmniCoreDb.open();
-    final rows = await db.query('events', where: 'synced = 0', orderBy: 'id ASC');
+    final store = storage;
+    final rows = await store.pending();
     var sent = 0;
     String? error;
     var reachable = true;
-    for (final row in rows) {
-      final e = _fromRow(row);
+    for (final e in rows) {
       final res = await hub.appendEvent(
         e.action,
         {
@@ -191,8 +185,7 @@ class LocalEventStore {
         error = '${res['message'] ?? res['status'] ?? 'rejected'}';
         break;
       }
-      await db.update('events', {'synced': 1, 'hub_event_id': res['event_id']},
-          where: 'event_id = ?', whereArgs: [e.eventId]);
+      await store.markSynced(e.eventId, res['event_id']?.toString());
       sent++;
     }
     return HubSyncResult(
@@ -202,17 +195,4 @@ class LocalEventStore {
       error: error,
     );
   }
-
-  OmniEvent _fromRow(Map<String, Object?> r) => OmniEvent(
-        eventId: r['event_id'] as String,
-        action: r['action'] as String,
-        authorPubkey: r['author_pubkey'] as String,
-        previousHash: r['previous_hash'] as String,
-        timestamp: (r['timestamp'] as num).toDouble(),
-        tsMs: (r['ts_ms'] as num?)?.toInt(),
-        payload: Map<String, dynamic>.from(jsonDecode(r['payload_json'] as String) as Map),
-        signature: r['signature'] as String,
-        synced: (r['synced'] as int) == 1,
-        hubEventId: r['hub_event_id'] as String?,
-      );
 }

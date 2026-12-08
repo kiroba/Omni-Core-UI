@@ -4,9 +4,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:omni_core/omni_core.dart';
 
 List<int> _payload(int n) => List<int>.generate(n, (i) => (i * 31 + 7) & 0xff);
 

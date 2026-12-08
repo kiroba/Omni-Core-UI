@@ -1,0 +1,14 @@
+name: omni_core
+description: "Omniverse shared core in pure Dart (no Flutter): identity, signed local event log, Omni-Hub client, hub feed, credits, OTA sources, signaling and mesh telemetry clients."
+publish_to: 'none'
+version: 0.3.0
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  cryptography: ^2.7.0
+  crypto: ^3.0.3
+
+dev_dependencies:
+  test: ^1.24.0

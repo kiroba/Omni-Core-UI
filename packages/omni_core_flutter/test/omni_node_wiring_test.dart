@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:omni_core_flutter/omni_core_flutter.dart';
 
 // The wiring against a fake hub: probe honesty (delegate only when a node
 // really answers) and the SoT §15 wire shape for delegate appends —

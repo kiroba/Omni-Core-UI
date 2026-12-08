@@ -5,7 +5,7 @@
 // platform, where the OTA flow takes its non-Android branch.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:omni_core_flutter/omni_core_flutter.dart';
 
 void main() {
   testWidgets('badges build under material_ui', (tester) async {

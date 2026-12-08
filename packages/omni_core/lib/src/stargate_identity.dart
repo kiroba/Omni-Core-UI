@@ -2,10 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 
 import 'canonical_json.dart';
-import 'core_db.dart';
 
 /// This app install's Ed25519 identity, plus signature checks for any event.
 ///
@@ -13,16 +11,19 @@ import 'core_db.dart';
 /// covers the canonical JSON of {action, author_pubkey, payload, previous_hash,
 /// timestamp}, and author_pubkey is the raw public key as 64 hex chars.
 ///
-/// Where the 32-byte seed lives is pluggable ([seedStore]). The default,
-/// [SqliteSeedStore], keeps it in the app's private SQLite file (not the
-/// Android keystore). Apps can set a stronger store before the first [load],
-/// e.g. KickBack plugs in flutter_secure_storage (Keystore-encrypted).
+/// Where the 32-byte seed lives is pluggable ([seedStore]). This pure-Dart
+/// package ships no persistent store: the default is [UnconfiguredSeedStore],
+/// which throws on use. Flutter apps call `useSqliteCoreStorage()` from
+/// omni_core_flutter (re-exported by omni_core_ui), which puts the seed in the
+/// app's private SQLite file (not the Android keystore), or set a stronger
+/// store before the first [load], e.g. KickBack plugs in
+/// flutter_secure_storage (Keystore-encrypted).
 class StargateIdentity {
   static final Ed25519 _algo = Ed25519();
   static StargateIdentity? _instance;
 
   /// Seed storage used by [load]. Set once, before the first [load].
-  static IdentitySeedStore seedStore = SqliteSeedStore();
+  static IdentitySeedStore seedStore = const UnconfiguredSeedStore();
 
   final SimpleKeyPair _keyPair;
   final String pubkeyHex;
@@ -138,28 +139,37 @@ abstract class IdentitySeedStore {
   Future<void> write(List<int> seed);
 }
 
-/// Default store: the seed in the app-private SQLite file (`kv` table).
-/// Not hardware-backed; anyone with root or a backup of app data can read it.
-class SqliteSeedStore implements IdentitySeedStore {
-  static const String key = 'ed25519_seed';
+/// The default [StargateIdentity.seedStore] in pure Dart: no storage at all.
+///
+/// It throws on use so an app can never silently get a fresh identity on
+/// every launch. Flutter apps call `useSqliteCoreStorage()` (omni_core_flutter)
+/// or set their own [IdentitySeedStore] before the first
+/// [StargateIdentity.load].
+class UnconfiguredSeedStore implements IdentitySeedStore {
+  const UnconfiguredSeedStore();
+
+  static const String message =
+      'StargateIdentity.seedStore is not set. In a Flutter app call '
+      'useSqliteCoreStorage() from omni_core_flutter (or omni_core_ui) at the '
+      'top of main(), or set StargateIdentity.seedStore to your own store.';
 
   @override
-  Future<List<int>?> read() async {
-    final db = await OmniCoreDb.open();
-    final rows = await db.query('kv', where: 'k = ?', whereArgs: [key]);
-    if (rows.isEmpty) return null;
-    return base64Decode(rows.first['v'] as String);
-  }
+  Future<List<int>?> read() async => throw StateError(message);
 
   @override
-  Future<void> write(List<int> seed) async {
-    final db = await OmniCoreDb.open();
-    await db.insert('kv', {'k': key, 'v': base64Encode(seed)}, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  Future<void> write(List<int> seed) async => throw StateError(message);
+}
 
-  /// Removes the SQLite copy (used after migrating to a stronger store).
-  Future<void> delete() async {
-    final db = await OmniCoreDb.open();
-    await db.delete('kv', where: 'k = ?', whereArgs: [key]);
-  }
+/// Keeps the seed in memory only. For tests and short-lived tools: the
+/// identity is lost when the process ends.
+class MemorySeedStore implements IdentitySeedStore {
+  List<int>? _seed;
+
+  MemorySeedStore([List<int>? seed]) : _seed = seed == null ? null : List<int>.of(seed);
+
+  @override
+  Future<List<int>?> read() async => _seed == null ? null : List<int>.of(_seed!);
+
+  @override
+  Future<void> write(List<int> seed) async => _seed = List<int>.of(seed);
 }

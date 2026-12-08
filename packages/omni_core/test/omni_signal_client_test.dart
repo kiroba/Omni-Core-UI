@@ -1,7 +1,7 @@
 // Tests for lib/src/omni_signal_client.dart (OmniCast step 2).
 //
 // The client is a copy of The-Omniverse mobile/lib/omni_signal_client.dart,
-// kept in this package (entry point package:omni_core_ui/omni_signal_client.dart)
+// kept in this package (entry point package:omni_core/omni_signal_client.dart)
 // so these tests run in a single-repo checkout.
 //
 // Cross-language vectors: generated with the daemon's own
@@ -17,9 +17,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 
-import 'package:omni_core_ui/omni_signal_client.dart';
+import 'package:omni_core/omni_signal_client.dart';
 
 const seedAHex = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const pubA = '03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8';
