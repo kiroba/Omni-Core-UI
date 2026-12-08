@@ -1,7 +1,7 @@
 name: omni_core_ui
-description: "Shared Omniverse app core: identity, local event store, the Omni-Hub client, OTA updates and human-first status widgets."
+description: "Compatibility shim: re-exports omni_core_flutter (which re-exports omni_core), so apps that import package:omni_core_ui keep compiling. New code should depend on packages/omni_core or packages/omni_core_flutter."
 publish_to: 'none'
-version: 0.2.0
+version: 0.3.0
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,12 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
-  cryptography: ^2.7.0
-  crypto: ^3.0.3
-  sqflite: ^2.3.0
-  path: ^1.9.0
-  ota_update: ^7.1.0
+  omni_core:
+    path: packages/omni_core
+  omni_core_flutter:
+    path: packages/omni_core_flutter
 
 dev_dependencies:
   flutter_test:

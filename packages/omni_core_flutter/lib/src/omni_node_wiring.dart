@@ -33,9 +33,7 @@
 /// ============================================================================
 import 'package:flutter/foundation.dart';
 
-import 'hub_feed.dart';
-import 'local_event_store.dart';
-import 'omni_hub_client.dart';
+import 'package:omni_core/omni_core.dart';
 
 /// Delegate: a node answered the probe and sequences/signs/relays for us.
 /// Standalone: no node answered; the app keeps its own signed log.

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:test/test.dart';
+import 'package:omni_core/omni_core.dart';
 
 // A tiny stand-in for daemon v8.7.0 in remote mode: every request needs
 // "Authorization: Bearer <token>", else 401 (what Admin/omni_live_daemon_server.py does).

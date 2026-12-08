@@ -1,18 +1,14 @@
-/// Omniverse shared app core.
+/// Compatibility shim for apps that still import `package:omni_core_ui`.
 ///
-/// One door out: apps never talk to peers directly. Everything leaves the
-/// device through the Omni-Hub (the local daemon on loopback), which signs,
-/// stores and relays events to the wider OmniNet. See [OmniHubClient].
+/// Since 0.3.0 the shared core lives in two packages in this repo:
+/// `packages/omni_core` (pure Dart) and `packages/omni_core_flutter` (the
+/// Flutter layer). This library re-exports the Flutter layer, which
+/// re-exports omni_core, so every name the old barrel exported is still here.
+///
+/// One behavior change: storage is no longer implicit. Call
+/// `useSqliteCoreStorage()` at the top of main() to keep the SQLite identity
+/// and event log the old package used. The shim goes away once no app pins
+/// it (Omni-Core-UI issue #12, rollout step 4).
 library omni_core_ui;
 
-export 'src/canonical_json.dart';
-export 'src/stargate_identity.dart';
-export 'src/local_event_store.dart';
-export 'src/omni_hub_client.dart';
-export 'src/hub_credits.dart';
-export 'src/omni_node_wiring.dart';
-export 'src/hub_feed.dart';
-export 'src/omni_ota_engine.dart';
-export 'src/ota_download.dart';
-export 'src/ota_sources.dart';
-export 'src/human_badges.dart';
+export 'package:omni_core_flutter/omni_core_flutter.dart';

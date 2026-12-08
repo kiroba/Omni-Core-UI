@@ -1,0 +1,21 @@
+name: omni_core_flutter
+description: "Thin Flutter layer over omni_core: SQLite storage for identity and events, the OTA installer, node wiring and human-first status widgets."
+publish_to: 'none'
+version: 0.3.0
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  omni_core:
+    path: ../omni_core
+  material_ui: ^1.11.1
+  sqflite: ^2.3.0
+  path: ^1.9.0
+  ota_update: ^7.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

@@ -1,7 +1,7 @@
 // HubCreditsClient talks only to CreditsTransport, so a new route is a new
 // transport. These tests drive the client through a fake one.
-import 'package:omni_core_ui/omni_core_ui.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:omni_core/omni_core.dart';
+import 'package:test/test.dart';
 
 class FakeTransport extends CreditsTransport {
   final List<String> calls = [];

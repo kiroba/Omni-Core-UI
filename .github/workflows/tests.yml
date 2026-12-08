@@ -12,6 +12,11 @@ permissions:
   contents: read
 
 jobs:
+  # One job, same name as before the split, so any required-check setting keeps matching.
+  # Covers all three packages in this repo:
+  #   packages/omni_core          pure Dart (dart analyze + dart test, plus a no-Flutter guard)
+  #   packages/omni_core_flutter  Flutter layer (flutter analyze + flutter test)
+  #   . (omni_core_ui)            compatibility shim (flutter analyze + flutter test)
   test:
     name: analyze + test (Flutter 3.47.9)
     runs-on: ubuntu-latest
@@ -21,12 +26,39 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.47.9'
-      - name: Install dependencies
+
+      # --- omni_core (pure Dart) ---
+      - name: omni_core - no Flutter imports
+        run: |
+          if grep -rnE "import ['\"](package:(flutter|flutter_test|material_ui|sqflite|ota_update|path_provider)/|dart:ui)" packages/omni_core/lib; then
+            echo "omni_core must stay pure Dart (see Omni-Core-UI #12)"; exit 1
+          fi
+      - name: omni_core - dependencies
+        working-directory: packages/omni_core
+        run: dart pub get
+      # Errors fail the run; info and warning findings are reported only (same policy as before).
+      - name: omni_core - analyze
+        working-directory: packages/omni_core
+        run: dart analyze --no-fatal-warnings
+      - name: omni_core - test
+        working-directory: packages/omni_core
+        run: dart test
+
+      # --- omni_core_flutter (Flutter layer) ---
+      - name: omni_core_flutter - dependencies
+        working-directory: packages/omni_core_flutter
         run: flutter pub get
-      # Errors fail the run; info and warning findings are reported only.
-      # Replaces the analyze step from #7 (closed). No test exclusions needed
-      # now that #10 fixed the signal/mesh test imports.
-      - name: Analyze
+      - name: omni_core_flutter - analyze
+        working-directory: packages/omni_core_flutter
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Run tests
+      - name: omni_core_flutter - test
+        working-directory: packages/omni_core_flutter
+        run: flutter test
+
+      # --- omni_core_ui (compatibility shim at the repo root) ---
+      - name: omni_core_ui shim - dependencies
+        run: flutter pub get
+      - name: omni_core_ui shim - analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+      - name: omni_core_ui shim - test
         run: flutter test

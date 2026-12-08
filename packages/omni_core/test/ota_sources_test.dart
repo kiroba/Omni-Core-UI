@@ -6,9 +6,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 
-import 'package:omni_core_ui/omni_core_ui.dart';
+import 'package:omni_core/omni_core.dart';
 
 List<int> _payload(int n, int salt) => List<int>.generate(n, (i) => (i * 31 + salt) & 0xff);
 String _hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
