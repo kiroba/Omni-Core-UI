@@ -76,7 +76,7 @@ class HubSyncResult {
 /// Where rows live is pluggable ([EventLogStorage]). Pass one to the
 /// constructor, or leave it out to use [defaultStorage] (read on every call,
 /// so it may be set after the store is built). In a Flutter app,
-/// `useSqliteCoreStorage()` from omni_core_flutter sets it to the SQLite log
+/// `useSecureCoreStorage()` from omni_core_flutter sets it to the SQLite log
 /// the package always used (same file, same schema).
 ///
 /// Honest scope: this is a linear hash chain per device, not a Merkle DAG.
@@ -99,7 +99,8 @@ class LocalEventStore {
   /// 8.5.1+ canonical form); pass `intMs: false` only to produce a legacy
   /// float-"timestamp" event for an old daemon.
   Future<OmniEvent> append(String action, Map<String, dynamic> payload, {bool intMs = true}) async {
-    final id = await StargateIdentity.load();
+    // Load-existing only: appending an event must never mint an identity.
+    final id = await StargateIdentity.loadExistingIdentity();
     final store = storage;
     final prev = await store.lastEventId() ?? genesisHash;
     final now = DateTime.now();

@@ -37,25 +37,30 @@ class _FakeHub {
 }
 
 void main() {
-  // Order matters: StargateIdentity.load() caches the first identity it loads.
+  // Order matters: StargateIdentity caches the first identity it loads/creates.
   test('no storage configured: identity and log throw a StateError that says how to fix it', () async {
     expect(StargateIdentity.seedStore, isA<UnconfiguredSeedStore>());
     expect(LocalEventStore.defaultStorage, isA<UnconfiguredEventLogStorage>());
     await expectLater(
-        StargateIdentity.load(),
-        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('useSqliteCoreStorage()'))));
+        StargateIdentity.loadExistingIdentity(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('useSecureCoreStorage()'))));
     final store = LocalEventStore(); // building one is fine; using it is not
     await expectLater(store.pendingCount(), throwsA(isA<StateError>()));
   });
 
-  test('MemorySeedStore: load creates a seed once and reuses it', () async {
+  test('MemorySeedStore: explicit create mints once, load reuses it', () async {
     final seeds = MemorySeedStore();
     StargateIdentity.seedStore = seeds;
-    final id = await StargateIdentity.load();
+    StargateIdentity.manifestStore = MemoryIdentityManifestStore();
+    // Loading alone must not mint (no silent mint, Slice 1).
+    await expectLater(StargateIdentity.loadExistingIdentity(),
+        throwsA(isA<IdentityNotReadyException>()));
+    expect(await seeds.read(), isNull);
+    final id = await StargateIdentity.createIdentity();
     final seed = await seeds.read();
     expect(seed, hasLength(32));
     expect((await StargateIdentity.fromSeed(seed!)).pubkeyHex, id.pubkeyHex);
-    expect(identical(await StargateIdentity.load(), id), isTrue);
+    expect(identical(await StargateIdentity.loadExistingIdentity(), id), isTrue);
   });
 
   test('append signs and hash-chains events in memory', () async {
