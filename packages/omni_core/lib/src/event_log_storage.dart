@@ -29,14 +29,14 @@ abstract class EventLogStorage {
 /// The default [LocalEventStore.defaultStorage] in pure Dart: no storage.
 ///
 /// It throws on use so events are never silently kept only in memory. Flutter
-/// apps call `useSqliteCoreStorage()` from omni_core_flutter (or
+/// apps call `useSecureCoreStorage()` from omni_core_flutter (or
 /// omni_core_ui) at the top of main(), or pass a storage to [LocalEventStore].
 class UnconfiguredEventLogStorage implements EventLogStorage {
   const UnconfiguredEventLogStorage();
 
   static const String message =
       'LocalEventStore has no storage. In a Flutter app call '
-      'useSqliteCoreStorage() from omni_core_flutter (or omni_core_ui) at the '
+      'useSecureCoreStorage() from omni_core_flutter (or omni_core_ui) at the '
       'top of main(), or pass LocalEventStore(storage: ...).';
 
   Never _fail() => throw StateError(message);

@@ -6,11 +6,14 @@
 ///
 /// Storage is pluggable: [StargateIdentity.seedStore] and
 /// [LocalEventStore.defaultStorage] throw until set. Flutter apps get the
-/// SQLite stores from omni_core_flutter (`useSqliteCoreStorage()`).
+/// secure seed store + SQLite event/manifest stores from omni_core_flutter
+/// (`useSecureCoreStorage()`). Identity loading never mints: see
+/// [IdentityBootstrap].
 library omni_core;
 
 export 'src/canonical_json.dart';
 export 'src/stargate_identity.dart';
+export 'src/identity_bootstrap.dart';
 export 'src/local_event_store.dart';
 export 'src/event_log_storage.dart';
 export 'src/omni_hub_client.dart';

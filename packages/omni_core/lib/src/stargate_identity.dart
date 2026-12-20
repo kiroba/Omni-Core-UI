@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
 import 'canonical_json.dart';
+import 'identity_bootstrap.dart';
 
 /// This app install's Ed25519 identity, plus signature checks for any event.
 ///
@@ -13,38 +13,96 @@ import 'canonical_json.dart';
 ///
 /// Where the 32-byte seed lives is pluggable ([seedStore]). This pure-Dart
 /// package ships no persistent store: the default is [UnconfiguredSeedStore],
-/// which throws on use. Flutter apps call `useSqliteCoreStorage()` from
-/// omni_core_flutter (re-exported by omni_core_ui), which puts the seed in the
-/// app's private SQLite file (not the Android keystore), or set a stronger
-/// store before the first [load], e.g. KickBack plugs in
-/// flutter_secure_storage (Keystore-encrypted).
+/// which throws on use. Flutter apps call `useSecureCoreStorage()` from
+/// omni_core_flutter (re-exported by omni_core_ui), which puts the seed in
+/// flutter_secure_storage (Keystore-encrypted on Android), migrates any
+/// legacy plaintext SQLite seed into it, and keeps the non-secret identity
+/// manifest in SQLite. Apps with their own store set [seedStore] and a
+/// persistent [manifestStore] before first use.
+///
+/// **No silent mint (Slice 1): loading never creates an identity.** First
+/// launch is an explicit choice — [createIdentity] or [importIdentity] —
+/// made after [inspectIdentity] reports the fresh state. A missing/corrupt
+/// seed with a manifest trace reports recovery instead of minting over the
+/// person who was here. See [IdentityBootstrap].
 class StargateIdentity {
   static final Ed25519 _algo = Ed25519();
   static StargateIdentity? _instance;
 
-  /// Seed storage used by [load]. Set once, before the first [load].
+  /// Seed storage used by the bootstrap calls. Set once, before first use.
   static IdentitySeedStore seedStore = const UnconfiguredSeedStore();
+
+  /// Non-secret identity-manifest storage. The in-memory default keeps
+  /// existing call sites compiling but forgets the trace at process end;
+  /// `useSecureCoreStorage()` installs the persistent SQLite manifest store,
+  /// and apps with their own seed store must set a persistent one.
+  static IdentityManifestStore manifestStore = MemoryIdentityManifestStore();
 
   final SimpleKeyPair _keyPair;
   final String pubkeyHex;
 
   StargateIdentity._(this._keyPair, this.pubkeyHex);
 
-  /// Loads the identity, creating it on first launch.
-  static Future<StargateIdentity> load() async {
+  /// The state machine over the configured stores.
+  static IdentityBootstrap get bootstrap => IdentityBootstrap(
+        seedStore: seedStore,
+        manifestStore: manifestStore,
+      );
+
+  /// Current identity state (fresh / ready / recovery). Writes nothing and
+  /// mints nothing; route first-launch and recovery UI from this.
+  static Future<IdentityBootstrapInspection> inspectIdentity() =>
+      bootstrap.inspect();
+
+  /// Loads the existing identity. Never creates one: fresh and recovery
+  /// states throw [IdentityNotReadyException].
+  static Future<StargateIdentity> loadExistingIdentity() async {
     if (_instance != null) return _instance!;
-    var seed = await seedStore.read();
-    if (seed == null) {
-      final rnd = Random.secure();
-      seed = List<int>.generate(32, (_) => rnd.nextInt(256));
-      await seedStore.write(seed);
-    }
-    _instance = await fromSeed(seed);
+    _instance = await bootstrap.loadExisting();
     return _instance!;
   }
 
+  /// Explicitly creates a new identity (first-launch Create choice).
+  /// [replaceExisting] is the break-glass "different identity anyway"
+  /// choice and must be worded as such in the UI.
+  static Future<StargateIdentity> createIdentity({
+    bool replaceExisting = false,
+  }) async {
+    _instance = await bootstrap.create(replaceExisting: replaceExisting);
+    return _instance!;
+  }
+
+  /// Explicitly imports an existing 32-byte seed (first-launch Import
+  /// choice / recovery). Same overwrite guard as [createIdentity].
+  static Future<StargateIdentity> importIdentity(
+    List<int> seed, {
+    bool replaceExisting = false,
+  }) async {
+    _instance = await bootstrap.importSeed(
+      seed,
+      replaceExisting: replaceExisting,
+    );
+    return _instance!;
+  }
+
+  /// Compatibility shim for pre-Slice-1 call sites. Semantics changed on
+  /// purpose: this now loads the existing identity only and throws
+  /// [IdentityNotReadyException] on fresh/recovery states instead of
+  /// silently minting. Migrate call sites to [inspectIdentity] +
+  /// [loadExistingIdentity] / [createIdentity] / [importIdentity].
+  @Deprecated(
+    'load() no longer creates an identity. Use inspectIdentity() and then '
+    'loadExistingIdentity(), createIdentity(), or importIdentity().',
+  )
+  static Future<StargateIdentity> load() => loadExistingIdentity();
+
+  /// Drops the cached instance (tests, and after an explicit identity
+  /// replacement outside the calls above). Does not touch stored seed or
+  /// manifest.
+  static void resetInstanceForTest() => _instance = null;
+
   /// Builds an identity from a raw 32-byte Ed25519 seed (no storage). Used by
-  /// [load] and by the interop tests.
+  /// the bootstrap and by the interop tests.
   static Future<StargateIdentity> fromSeed(List<int> seed) async {
     if (seed.length != 32) throw ArgumentError('Ed25519 seed must be 32 bytes');
     final kp = await _algo.newKeyPairFromSeed(seed);
@@ -134,7 +192,7 @@ class StargateIdentity {
 
 /// Where an app keeps its identity seed.
 abstract class IdentitySeedStore {
-  /// The stored 32-byte seed, or null on first launch.
+  /// The stored 32-byte seed, or null if none is stored.
   Future<List<int>?> read();
   Future<void> write(List<int> seed);
 }
@@ -142,15 +200,14 @@ abstract class IdentitySeedStore {
 /// The default [StargateIdentity.seedStore] in pure Dart: no storage at all.
 ///
 /// It throws on use so an app can never silently get a fresh identity on
-/// every launch. Flutter apps call `useSqliteCoreStorage()` (omni_core_flutter)
-/// or set their own [IdentitySeedStore] before the first
-/// [StargateIdentity.load].
+/// every launch. Flutter apps call `useSecureCoreStorage()` (omni_core_flutter)
+/// or set their own [IdentitySeedStore] before first use.
 class UnconfiguredSeedStore implements IdentitySeedStore {
   const UnconfiguredSeedStore();
 
   static const String message =
-      'StargateIdentity.seedStore is not set. In a Flutter app call '
-      'useSqliteCoreStorage() from omni_core_flutter (or omni_core_ui) at the '
+      'StargateIdentity.seedStore is not set. In a Flutter app await '
+      'useSecureCoreStorage() from omni_core_flutter (or omni_core_ui) at the '
       'top of main(), or set StargateIdentity.seedStore to your own store.';
 
   @override
@@ -172,4 +229,7 @@ class MemorySeedStore implements IdentitySeedStore {
 
   @override
   Future<void> write(List<int> seed) async => _seed = List<int>.of(seed);
+
+  /// Test/recovery helper: simulates the seed vanishing from storage.
+  Future<void> delete() async => _seed = null;
 }
